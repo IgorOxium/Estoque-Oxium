@@ -1,0 +1,14 @@
+# Configuração base do Supabase CLI para o projeto OXIUM Estoque
+project_id = "kswygzkdntwkjuturjww"
+
+[db]
+major_version = 15
+
+# Apenas a stack LOCAL. Não altera configurações de um projeto hospedado.
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback"]
+enable_signup = false
+
+[auth.email]
+enable_signup = false
