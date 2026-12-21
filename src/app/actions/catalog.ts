@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { getAppUrl } from '@/lib/supabase/env'
 import { requireAdmin } from '@/lib/supabase/auth'
 
 export interface ActionResult<T = unknown> {
@@ -316,7 +317,7 @@ export async function inviteUserAction(formData: FormData): Promise<ActionResult
       userId = data.user.id
     } else {
       // Convite por e-mail via Supabase Auth
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
+      const appUrl = getAppUrl()
       const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
         redirectTo: `${appUrl}/auth/callback`,
         data: { full_name: fullName, ...(username ? { username } : {}) },

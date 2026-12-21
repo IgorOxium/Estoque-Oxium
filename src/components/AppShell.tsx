@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { logoutAction } from '@/app/actions/auth'
 import {
   LayoutDashboard,
   Package,
@@ -66,10 +66,7 @@ export function AppShell({ userName, roleLabel, mode, mustChangePassword = false
   }, [mustChangePassword, pathname, profilePath, router])
 
   async function handleLogout() {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push('/login')
-    router.refresh()
+    await logoutAction()
   }
 
   return (
