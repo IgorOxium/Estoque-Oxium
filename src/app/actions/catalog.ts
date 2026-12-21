@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAppUrl } from '@/lib/supabase/env'
-import { requireAdmin } from '@/lib/supabase/auth'
+import { requireAdminSession } from '@/lib/supabase/auth'
 
 export interface ActionResult<T = unknown> {
   ok: boolean
@@ -14,7 +14,7 @@ export interface ActionResult<T = unknown> {
 
 export async function createProductVariantAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const productName = String(formData.get('productName') ?? '').trim()
@@ -83,7 +83,7 @@ export async function createProductVariantAction(formData: FormData): Promise<Ac
 
 export async function updateVariantPricingAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const variantId = String(formData.get('variantId') ?? '')
@@ -131,7 +131,7 @@ export async function updateVariantPricingAction(formData: FormData): Promise<Ac
 
 export async function toggleVariantActiveAction(variantId: string, active: boolean): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     if (!active) {
@@ -152,7 +152,7 @@ export async function toggleVariantActiveAction(variantId: string, active: boole
 
 export async function createLotAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const variantId = String(formData.get('variantId') ?? '')
@@ -181,7 +181,7 @@ export async function createLotAction(formData: FormData): Promise<ActionResult>
 
 export async function createLocationAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const code = String(formData.get('code') ?? '').trim().toUpperCase()
@@ -220,7 +220,7 @@ export async function createLocationAction(formData: FormData): Promise<ActionRe
 
 export async function toggleLocationActiveAction(locationId: string, active: boolean): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     if (!active) {
@@ -241,7 +241,7 @@ export async function toggleLocationActiveAction(locationId: string, active: boo
 
 export async function upsertThresholdAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const locationId = String(formData.get('locationId') ?? '')
@@ -271,7 +271,7 @@ export async function upsertThresholdAction(formData: FormData): Promise<ActionR
 
 export async function inviteUserAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const admin = createAdminClient()
 
     const usernameRaw = String(formData.get('username') ?? '').trim().toLowerCase()
@@ -373,7 +373,7 @@ export async function resetUserPasswordAction(
   mustChange = true
 ): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     if (!newPassword || newPassword.length < 6) {
       return { ok: false, error: 'A nova senha deve ter no mínimo 6 caracteres.' }
     }
@@ -409,7 +409,7 @@ export async function resetUserPasswordAction(
 
 export async function forcePasswordChangeAction(userId: string, mustChange: boolean): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const admin = createAdminClient()
     const { data: existingUser } = await admin.auth.admin.getUserById(userId)
     const { error } = await admin.auth.admin.updateUserById(userId, {
@@ -438,7 +438,7 @@ export async function forcePasswordChangeAction(userId: string, mustChange: bool
 
 export async function toggleUserActiveAction(userId: string, active: boolean): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
     const { error } = await supabase.from('profiles').update({ active }).eq('id', userId)
     if (error) return { ok: false, error: error.message }
@@ -451,7 +451,7 @@ export async function toggleUserActiveAction(userId: string, active: boolean): P
 
 export async function assignUserLocationAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const userId = String(formData.get('userId') ?? '')

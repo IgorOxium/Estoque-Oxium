@@ -53,8 +53,10 @@ export function CadastrosClient({ variants, lots }: { variants: VariantRow[]; lo
   }
 
   async function onToggleActive(id: string, nextActive: boolean) {
+    setBusy(true)
     setFeedback(null)
     const res = await toggleVariantActiveAction(id, nextActive)
+    setBusy(false)
     if (res.ok) {
       setFeedback({ type: 'ok', text: nextActive ? 'SKU reativado.' : 'SKU desativado.' })
     } else {
@@ -316,8 +318,9 @@ export function CadastrosClient({ variants, lots }: { variants: VariantRow[]; lo
                     </button>
                     <button
                       type="button"
+                      disabled={busy}
                       onClick={() => onToggleActive(v.id, !v.active)}
-                      className="px-3 py-1 rounded border border-zinc-700 hover:bg-zinc-800 text-xs text-zinc-200 cursor-pointer"
+                      className="px-3 py-1 rounded border border-zinc-700 hover:bg-zinc-800 disabled:opacity-50 text-xs text-zinc-200 cursor-pointer"
                     >
                       {v.active ? 'Desativar' : 'Reativar'}
                     </button>

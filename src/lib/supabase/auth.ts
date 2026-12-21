@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { createClient } from './server'
 import { redirect } from 'next/navigation'
 
@@ -21,75 +22,121 @@ export interface UserProfile {
   password_updated_at?: string | null
 }
 
-export interface AuthContext {
+export interface SessionContext {
   userId: string
   profile: UserProfile
-  locations: UserLocation[]
   isAdmin: boolean
   hasActiveAccess: boolean
 }
 
-export async function getAuthContext(): Promise<AuthContext | null> {
+export interface AuthContext extends SessionContext {
+  locations: UserLocation[]
+}
+
+interface InternalSessionContext extends SessionContext {
+  linkedPdvLocations: UserLocation[]
+}
+
+const loadSessionContext = cache(async (): Promise<InternalSessionContext | null> => {
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims()
+  const userId = claimsData?.claims?.sub
 
-  if (!user) return null
+  if (claimsError || !userId) return null
 
-  const { data: profile } = await supabase
+  const { data: profileRow } = await supabase
     .from('profiles')
-    .select('*')
-    .eq('id', user.id)
+    .select(
+      'id, email, username, full_name, role, active, must_change_password, password_updated_at, user_locations(active, locations(id, code, name, type, city, active))'
+    )
+    .eq('id', userId)
     .single()
 
-  if (!profile) return null
+  if (!profileRow) return null
 
-  const normalizedProfile: UserProfile = {
-    id: profile.id,
-    email: profile.email,
-    username: profile.username ?? (user.user_metadata?.username as string | undefined) ?? null,
-    full_name: profile.full_name,
-    role: profile.role,
-    active: profile.active,
-    must_change_password:
-      typeof profile.must_change_password === 'boolean'
-        ? profile.must_change_password
-        : Boolean(user.user_metadata?.must_change_password),
-    password_updated_at: profile.password_updated_at ?? null,
+  const rawLinks = (profileRow as unknown as {
+    user_locations?: Array<{ active: boolean; locations: UserLocation | UserLocation[] | null }> | null
+  }).user_locations
+
+  const linkedPdvLocations: UserLocation[] = (rawLinks ?? [])
+    .filter((link) => link.active)
+    .map((link) => (Array.isArray(link.locations) ? link.locations[0] ?? null : link.locations))
+    .filter((loc): loc is UserLocation => Boolean(loc && loc.active && loc.type === 'pdv'))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+
+  const typedProfile: UserProfile = {
+    id: profileRow.id,
+    email: profileRow.email,
+    username: profileRow.username ?? null,
+    full_name: profileRow.full_name,
+    role: profileRow.role as 'admin' | 'pdv',
+    active: profileRow.active,
+    must_change_password: Boolean(profileRow.must_change_password),
+    password_updated_at: profileRow.password_updated_at ?? null,
   }
 
-  const isAdmin = profile.active && profile.role === 'admin'
+  const isAdmin = typedProfile.active && typedProfile.role === 'admin'
+  const hasActiveAccess = typedProfile.active && (isAdmin || linkedPdvLocations.length > 0)
 
-  let locations: UserLocation[] = []
-  if (isAdmin) {
+  return {
+    userId,
+    profile: typedProfile,
+    isAdmin,
+    hasActiveAccess,
+    linkedPdvLocations,
+  }
+})
+
+const loadAuthContext = cache(async (): Promise<AuthContext | null> => {
+  const session = await loadSessionContext()
+  if (!session) return null
+
+  let locations: UserLocation[] = session.linkedPdvLocations
+  if (session.isAdmin) {
+    const supabase = await createClient()
     const { data: allLocs } = await supabase
       .from('locations')
       .select('id, code, name, type, city, active')
       .order('type', { ascending: true })
       .order('name', { ascending: true })
     locations = (allLocs ?? []) as UserLocation[]
-  } else if (profile.active) {
-    const { data: links } = await supabase
-      .from('user_locations')
-      .select('active, locations(id, code, name, type, city, active)')
-      .eq('user_id', user.id)
-      .eq('active', true)
-
-    locations = (links ?? [])
-      .map((row) => (row as unknown as { locations: UserLocation | null }).locations)
-      .filter((loc): loc is UserLocation => Boolean(loc && loc.active))
   }
-
-  const hasActiveAccess = profile.active && (isAdmin || locations.length > 0)
 
   return {
-    userId: user.id,
-    profile: normalizedProfile,
+    userId: session.userId,
+    profile: session.profile,
     locations,
-    isAdmin,
-    hasActiveAccess,
+    isAdmin: session.isAdmin,
+    hasActiveAccess: session.hasActiveAccess,
   }
+})
+
+export async function getSessionContext(): Promise<SessionContext | null> {
+  const session = await loadSessionContext()
+  if (!session) return null
+  return {
+    userId: session.userId,
+    profile: session.profile,
+    isAdmin: session.isAdmin,
+    hasActiveAccess: session.hasActiveAccess,
+  }
+}
+
+export async function requireSession(): Promise<SessionContext> {
+  const ctx = await getSessionContext()
+  if (!ctx) redirect('/login')
+  if (!ctx.hasActiveAccess) redirect('/sem-acesso')
+  return ctx
+}
+
+export async function requireAdminSession(): Promise<SessionContext> {
+  const ctx = await requireSession()
+  if (!ctx.isAdmin) redirect('/pdv')
+  return ctx
+}
+
+export async function getAuthContext(): Promise<AuthContext | null> {
+  return loadAuthContext()
 }
 
 export async function requireAuth(): Promise<AuthContext> {

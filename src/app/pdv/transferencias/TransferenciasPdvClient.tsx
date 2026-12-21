@@ -55,12 +55,16 @@ export function TransferenciasPdvClient({
   variants,
   requests,
   transfers,
+  transfersPagination,
+  requestsPagination,
 }: {
   actorId: string
   myLocations: UserLocation[]
   variants: SimpleVar[]
   requests: RequestRow[]
   transfers: TransferRow[]
+  transfersPagination?: React.ReactNode
+  requestsPagination?: React.ReactNode
 }) {
   const { pending, run, runForm } = useMutation(actorId)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
@@ -323,6 +327,11 @@ export function TransferenciasPdvClient({
             </div>
           )
         })}
+        {transfersPagination && (
+          <div className="rounded-xl border border-zinc-800 bg-[#121216] overflow-hidden">
+            {transfersPagination}
+          </div>
+        )}
       </div>
 
       {/* Minhas Solicitações */}
@@ -340,6 +349,7 @@ export function TransferenciasPdvClient({
               </div>
             ))}
           </div>
+          {requestsPagination}
         </div>
       )}
     </fieldset>

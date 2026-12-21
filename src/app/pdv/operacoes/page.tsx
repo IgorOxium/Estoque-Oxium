@@ -12,7 +12,8 @@ export default async function OperacoesPdvPage() {
     supabase
       .from('inventory_balances')
       .select('location_id, variant_id, lot_id, available_qty, blocked_qty, lots(id, lot_code, expiration_date), product_variants(id, sku, flavor, products(name))')
-      .in('location_id', locIds),
+      .in('location_id', locIds)
+      .or('available_qty.gt.0,blocked_qty.gt.0'),
     supabase.from('product_variants').select('id, sku, flavor, products(name)').eq('active', true).order('sku'),
     supabase.from('lots').select('id, variant_id, lot_code, expiration_date').order('expiration_date', { ascending: true }),
   ])

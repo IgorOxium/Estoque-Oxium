@@ -3,12 +3,12 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { requireAuth } from '@/lib/supabase/auth'
+import { requireSession } from '@/lib/supabase/auth'
 import type { ActionResult } from './catalog'
 
 export async function updateOwnProfileAction(formData: FormData): Promise<ActionResult> {
   try {
-    const ctx = await requireAuth()
+    const ctx = await requireSession()
     const admin = createAdminClient()
 
     const fullName = String(formData.get('fullName') ?? '').trim()
@@ -70,7 +70,7 @@ export async function updateOwnProfileAction(formData: FormData): Promise<Action
 
 export async function changeOwnPasswordAction(formData: FormData): Promise<ActionResult> {
   try {
-    const ctx = await requireAuth()
+    const ctx = await requireSession()
     const supabase = await createClient()
     const admin = createAdminClient()
 
@@ -136,7 +136,7 @@ export async function changeOwnPasswordAction(formData: FormData): Promise<Actio
 
 export async function updateMyPdvDetailsAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAuth()
+    await requireSession()
     const supabase = await createClient()
 
     const locationId = String(formData.get('locationId') ?? '')

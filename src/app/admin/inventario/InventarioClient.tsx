@@ -84,19 +84,27 @@ export function InventarioClient({
   locations,
   variants,
   lots,
+  openingCoverageRows,
   openings,
   counts,
   blockedBalances,
   movements,
+  openingsPagination,
+  countsPagination,
+  movementsPagination,
 }: {
   actorId: string
   locations: SimpleLoc[]
   variants: SimpleVar[]
   lots: SimpleLot[]
+  openingCoverageRows?: Array<{ location_id: string; variant_id: string; status: string }>
   openings: OpeningRow[]
   counts: CountRow[]
   blockedBalances: BlockedRow[]
   movements: MovementRow[]
+  openingsPagination?: React.ReactNode
+  countsPagination?: React.ReactNode
+  movementsPagination?: React.ReactNode
 }) {
   const { pending, run, runForm } = useMutation(actorId)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
@@ -221,8 +229,9 @@ export function InventarioClient({
         <h2 className="text-sm font-semibold text-zinc-200 mb-3">Cobertura da Abertura por Local</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {locations.map((loc) => {
-            const locOps = openings.filter((o) => o.location_id === loc.id)
-            const coverage = locationCoverage(openings, loc.id, variants.map((v) => v.id))
+            const coverageRows = openingCoverageRows ?? openings
+            const locOps = coverageRows.filter((o) => o.location_id === loc.id)
+            const coverage = locationCoverage(coverageRows, loc.id, variants.map((v) => v.id))
             const approved = coverage.confirmed
             const pending = locOps.filter((o) => o.status !== 'approved' && o.status !== 'rejected').length
             return (
@@ -427,6 +436,7 @@ export function InventarioClient({
             </tbody>
           </table>
         </div>
+        {openingsPagination}
 
         {regularizeId && (
           <form onSubmit={onRegularize} className="p-4 border-t border-zinc-800 bg-zinc-900/60 flex flex-wrap items-end gap-3">
@@ -510,6 +520,7 @@ export function InventarioClient({
               </tbody>
             </table>
           </div>
+          {countsPagination}
         </div>
       )}
 
@@ -589,6 +600,7 @@ export function InventarioClient({
             </tbody>
           </table>
         </div>
+        {movementsPagination}
       </div>
     </fieldset>
   )

@@ -47,13 +47,16 @@ export function LocaisClient({
   thresholds: ThresholdRow[]
 }) {
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
 
   async function onCreateLocation(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    setBusy(true)
     setFeedback(null)
     const form = e.currentTarget
     const fd = new FormData(form)
     const res = await createLocationAction(fd)
+    setBusy(false)
     if (res.ok) {
       setFeedback({ type: 'ok', text: 'Local cadastrado com sucesso.' })
       form.reset()
@@ -63,8 +66,10 @@ export function LocaisClient({
   }
 
   async function onToggle(id: string, active: boolean) {
+    setBusy(true)
     setFeedback(null)
     const res = await toggleLocationActiveAction(id, active)
+    setBusy(false)
     if (res.ok) {
       setFeedback({ type: 'ok', text: active ? 'Local reativado.' : 'Local desativado.' })
     } else {
@@ -74,10 +79,12 @@ export function LocaisClient({
 
   async function onSaveThreshold(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    setBusy(true)
     setFeedback(null)
     const form = e.currentTarget
     const fd = new FormData(form)
     const res = await upsertThresholdAction(fd)
+    setBusy(false)
     if (res.ok) {
       setFeedback({ type: 'ok', text: 'Mínimo/máximo por local atualizado.' })
     } else {
@@ -146,9 +153,10 @@ export function LocaisClient({
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-lg bg-[#d4af37] hover:bg-[#e5c158] text-zinc-950 font-semibold text-sm cursor-pointer"
+            disabled={busy}
+            className="px-4 py-2 rounded-lg bg-[#d4af37] hover:bg-[#e5c158] disabled:opacity-50 text-zinc-950 font-semibold text-sm cursor-pointer"
           >
-            Cadastrar Local
+            {busy ? 'Salvando...' : 'Cadastrar Local'}
           </button>
         </form>
 
@@ -191,9 +199,10 @@ export function LocaisClient({
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-lg bg-[#d4af37] hover:bg-[#e5c158] text-zinc-950 font-semibold text-sm cursor-pointer"
+            disabled={busy}
+            className="px-4 py-2 rounded-lg bg-[#d4af37] hover:bg-[#e5c158] disabled:opacity-50 text-zinc-950 font-semibold text-sm cursor-pointer"
           >
-            Salvar Regra do Local
+            {busy ? 'Salvando...' : 'Salvar Regra do Local'}
           </button>
         </form>
       </div>
@@ -231,8 +240,9 @@ export function LocaisClient({
                   <td className="px-4 py-3 text-right">
                     <button
                       type="button"
+                      disabled={busy}
                       onClick={() => onToggle(l.id, !l.active)}
-                      className="px-3 py-1 rounded border border-zinc-700 hover:bg-zinc-800 text-xs text-zinc-200 cursor-pointer"
+                      className="px-3 py-1 rounded border border-zinc-700 hover:bg-zinc-800 disabled:opacity-50 text-xs text-zinc-200 cursor-pointer"
                     >
                       {l.active ? 'Desativar' : 'Reativar'}
                     </button>

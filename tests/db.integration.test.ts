@@ -480,4 +480,33 @@ describe('OXIUM Estoque - Integração PostgreSQL (RLS, RPCs e Cenários)', () =
     const totalVal = rows.rows.reduce((a, r) => a + r.proposed_qty * r.transfer_unit_price_cents, 0)
     expect(Math.round(totalVal / totalQty)).toBe(7500)
   })
+
+  it('Multi-PDV: usuário vinculado a dois PDVs solicita reposição em ambos e continua sem acesso à Central', async () => {
+    await db.query(
+      `INSERT INTO public.user_locations (user_id, location_id, active) VALUES ($1, $2, true) ON CONFLICT (user_id, location_id) DO UPDATE SET active = true`,
+      [PARTNER_A_ID, pdvBId]
+    )
+
+    const visLocs = await asUser(db, PARTNER_A_ID, () =>
+      db.query<{ id: string; code: string; type: string }>(`SELECT id, code, type FROM public.locations WHERE public.user_has_location_access(id)`)
+    )
+    expect(visLocs.rows.map((l) => l.code).sort()).toEqual(['PDV-PILOTO', 'PDV-TESTE-B'])
+    expect(visLocs.rows.some((l) => l.type === 'central')).toBe(false)
+
+    // Solicitação de reposição para os dois PDVs vinculados funciona; para Central é bloqueada
+    const reqA = await asUser(db, PARTNER_A_ID, () =>
+      db.query<{ id: string }>(`SELECT public.rpc_create_replenishment_request($1, $2, 12, 'Reposição A', 'req-multi-a') AS id`, [pdvAId, variantNexId])
+    )
+    const reqB = await asUser(db, PARTNER_A_ID, () =>
+      db.query<{ id: string }>(`SELECT public.rpc_create_replenishment_request($1, $2, 8, 'Reposição B', 'req-multi-b') AS id`, [pdvBId, variantNexId])
+    )
+    expect(reqA.rows[0].id).toBeTruthy()
+    expect(reqB.rows[0].id).toBeTruthy()
+
+    await expect(
+      asUser(db, PARTNER_A_ID, () =>
+        db.query(`SELECT public.rpc_create_replenishment_request($1, $2, 5, 'Central indevida', 'req-multi-c')`, [centralId, variantNexId])
+      )
+    ).rejects.toThrow(/permissão|inválido/)
+  })
 })

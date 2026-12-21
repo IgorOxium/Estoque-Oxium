@@ -2,12 +2,12 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { requireAdmin, requireAuth } from '@/lib/supabase/auth'
+import { requireAdminSession, requireSession } from '@/lib/supabase/auth'
 import type { ActionResult } from './catalog'
 
 export async function upsertOpeningInventoryAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAuth()
+    await requireSession()
     const supabase = await createClient()
 
     const locationId = String(formData.get('locationId') ?? '')
@@ -48,7 +48,7 @@ export async function upsertOpeningInventoryAction(formData: FormData): Promise<
 
 export async function approveOpeningInventoryAction(openingId: string, idempotencyKey: string): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const { data, error } = await supabase.rpc('rpc_approve_opening_inventory', {
@@ -67,7 +67,7 @@ export async function approveOpeningInventoryAction(openingId: string, idempoten
 
 export async function regularizeOpeningLotAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const openingId = String(formData.get('openingId') ?? '')
@@ -93,7 +93,7 @@ export async function regularizeOpeningLotAction(formData: FormData): Promise<Ac
 
 export async function centralEntryAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const variantId = String(formData.get('variantId') ?? '')
@@ -126,7 +126,7 @@ export async function centralEntryAction(formData: FormData): Promise<ActionResu
 
 export async function recordSaleAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAuth()
+    await requireSession()
     const supabase = await createClient()
 
     const locationId = String(formData.get('locationId') ?? '')
@@ -161,7 +161,7 @@ export async function recordSaleAction(formData: FormData): Promise<ActionResult
 
 export async function reportStockBlockAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAuth()
+    await requireSession()
     const supabase = await createClient()
 
     const locationId = String(formData.get('locationId') ?? '')
@@ -193,7 +193,7 @@ export async function reportStockBlockAction(formData: FormData): Promise<Action
 
 export async function physicalWriteoffAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAuth()
+    await requireSession()
     const supabase = await createClient()
 
     const locationId = String(formData.get('locationId') ?? '')
@@ -225,7 +225,7 @@ export async function physicalWriteoffAction(formData: FormData): Promise<Action
 
 export async function recordCustomerReturnAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAuth()
+    await requireSession()
     const supabase = await createClient()
 
     const locationId = String(formData.get('locationId') ?? '')
@@ -257,7 +257,7 @@ export async function recordCustomerReturnAction(formData: FormData): Promise<Ac
 
 export async function releaseBlockedStockAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const locationId = String(formData.get('locationId') ?? '')
@@ -285,7 +285,7 @@ export async function releaseBlockedStockAction(formData: FormData): Promise<Act
 
 export async function submitInventoryCountAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAuth()
+    await requireSession()
     const supabase = await createClient()
 
     const locationId = String(formData.get('locationId') ?? '')
@@ -322,7 +322,7 @@ export async function submitInventoryCountAction(formData: FormData): Promise<Ac
 
 export async function approveInventoryCountAction(countId: string, idempotencyKey: string): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const { data, error } = await supabase.rpc('rpc_approve_inventory_count', {
@@ -345,7 +345,7 @@ export async function approveInventoryCountAction(countId: string, idempotencyKe
 
 export async function createCompensatingAdjustmentAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const originalMovementId = String(formData.get('originalMovementId') ?? '')

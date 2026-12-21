@@ -2,12 +2,12 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { requireAdmin, requireAuth } from '@/lib/supabase/auth'
+import { requireAdminSession, requireSession } from '@/lib/supabase/auth'
 import type { ActionResult } from './catalog'
 
 export async function createReplenishmentRequestAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAuth()
+    await requireSession()
     const supabase = await createClient()
 
     const pdvLocationId = String(formData.get('pdvLocationId') ?? '')
@@ -39,7 +39,7 @@ export async function respondReplenishmentAction(
   idempotencyKey: string
 ): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const { error } = await supabase.rpc('rpc_respond_replenishment_request', {
@@ -60,7 +60,7 @@ export async function respondReplenishmentAction(
 
 export async function proposeTransferAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const direction = String(formData.get('direction') ?? 'central_to_pdv')
@@ -103,7 +103,7 @@ export async function decideTransferAction(
   idempotencyKey: string
 ): Promise<ActionResult> {
   try {
-    await requireAuth()
+    await requireSession()
     const supabase = await createClient()
 
     const { data, error } = await supabase.rpc('rpc_decide_transfer', {
@@ -124,7 +124,7 @@ export async function decideTransferAction(
 
 export async function cancelTransferAction(transferId: string, reason: string, idempotencyKey: string): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const { data, error } = await supabase.rpc('rpc_cancel_transfer', {
@@ -144,7 +144,7 @@ export async function cancelTransferAction(transferId: string, reason: string, i
 
 export async function dispatchTransferAction(transferId: string, idempotencyKey: string): Promise<ActionResult> {
   try {
-    await requireAuth()
+    await requireSession()
     const supabase = await createClient()
 
     const { data, error } = await supabase.rpc('rpc_dispatch_transfer', {
@@ -170,7 +170,7 @@ export async function receiveTransferAction(
   idempotencyKey: string
 ): Promise<ActionResult> {
   try {
-    await requireAuth()
+    await requireSession()
     const supabase = await createClient()
 
     const { data, error } = await supabase.rpc('rpc_receive_transfer', {
@@ -193,7 +193,7 @@ export async function receiveTransferAction(
 
 export async function reportTransferDivergenceAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAuth()
+    await requireSession()
     const supabase = await createClient()
 
     const transferId = String(formData.get('transferId') ?? '')
@@ -227,7 +227,7 @@ export async function resolveTransferDivergenceAction(
   idempotencyKey: string
 ): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const { error } = await supabase.rpc('rpc_resolve_transfer_divergence', {
@@ -247,7 +247,7 @@ export async function resolveTransferDivergenceAction(
 
 export async function regularizeTransitAction(formData: FormData): Promise<ActionResult> {
   try {
-    await requireAdmin()
+    await requireAdminSession()
     const supabase = await createClient()
 
     const transferId = String(formData.get('transferId') ?? '')

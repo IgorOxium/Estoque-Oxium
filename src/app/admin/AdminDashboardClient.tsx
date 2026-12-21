@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from 'react'
 import { daysUntilExpiration, formatBRL, formatDateBR } from '@/lib/format'
-import { isSkuCountComplete, locationCoverage } from '@/lib/inventory-coverage'
+import { locationCoverage } from '@/lib/inventory-coverage'
 import { StatusBadge } from '@/components/StatusBadge'
 
 interface LocationRow { id: string; code: string; name: string; type: 'central' | 'pdv' }
@@ -27,7 +27,13 @@ interface BalanceRow {
 interface ThresholdRow { location_id: string; variant_id: string; min_qty: number }
 interface TransitLine { variant_id: string; lot_id: string; pending_qty: number }
 interface OpeningSummary { location_id: string; variant_id: string; status: string }
-interface TransferPriceEntry { variant_id: string; location_id: string; qty: number; unit_price_cents: number }
+interface TransferPriceEntry {
+  variant_id: string
+  location_id: string
+  qty: number
+  unit_price_cents?: number
+  total_cents?: number
+}
 
 export function AdminDashboardClient({
   locations,
@@ -64,9 +70,66 @@ export function AdminDashboardClient({
     [variants]
   )
 
+  const variantIds = useMemo(() => variants.map((v) => v.id), [variants])
+
   const locationsWithoutApprovedOpening = useMemo(() => {
-    return locations.filter((l) => !locationCoverage(openings, l.id, variants.map((v) => v.id)).complete)
-  }, [locations, openings, variants])
+    return locations.filter((l) => !locationCoverage(openings, l.id, variantIds).complete)
+  }, [locations, openings, variantIds])
+
+  const { balancesByVariant, sellableByLocVariant, transitByVariant, completeOpeningSet } = useMemo(() => {
+    const byVar = new Map<string, BalanceRow[]>()
+    const sellableMap = new Map<string, number>()
+
+    for (const b of balances) {
+      const list = byVar.get(b.variant_id)
+      if (list) list.push(b)
+      else byVar.set(b.variant_id, [b])
+
+      const days = b.lots ? daysUntilExpiration(b.lots.expiration_date) : 999
+      if (days >= 0 && b.available_qty > 0) {
+        const key = `${b.location_id}:${b.variant_id}`
+        sellableMap.set(key, (sellableMap.get(key) ?? 0) + b.available_qty)
+      }
+    }
+
+    const transitMap = new Map<string, number>()
+    for (const t of transitLines) {
+      transitMap.set(t.variant_id, (transitMap.get(t.variant_id) ?? 0) + t.pending_qty)
+    }
+
+    const openingAgg = new Map<string, { hasApproved: boolean; hasPending: boolean }>()
+    for (const o of openings) {
+      const key = `${o.location_id}:${o.variant_id}`
+      const cur = openingAgg.get(key) ?? { hasApproved: false, hasPending: false }
+      if (o.status === 'approved') cur.hasApproved = true
+      else if (o.status !== 'rejected') cur.hasPending = true
+      openingAgg.set(key, cur)
+    }
+    const completeSet = new Set<string>()
+    for (const [key, state] of openingAgg) {
+      if (state.hasApproved && !state.hasPending) completeSet.add(key)
+    }
+
+    return {
+      balancesByVariant: byVar,
+      sellableByLocVariant: sellableMap,
+      transitByVariant: transitMap,
+      completeOpeningSet: completeSet,
+    }
+  }, [balances, transitLines, openings])
+
+  const scopeLocations = useMemo(
+    () => locations.filter((l) => locationFilter === 'all' || l.id === locationFilter),
+    [locations, locationFilter]
+  )
+  const centralScopeCount = useMemo(
+    () => scopeLocations.filter((l) => l.type === 'central').length,
+    [scopeLocations]
+  )
+  const pdvScopeCount = useMemo(
+    () => scopeLocations.filter((l) => l.type === 'pdv').length,
+    [scopeLocations]
+  )
 
   const pendingOpeningsCount = useMemo(
     () => openings.filter((o) => o.status !== 'approved' && o.status !== 'rejected').length,
@@ -121,9 +184,10 @@ export function AdminDashboardClient({
 
     for (const entry of transferPriceEntries) {
       if (locationFilter !== 'all' && entry.location_id !== locationFilter) continue
+      const entryTotalCents = entry.total_cents ?? entry.qty * (entry.unit_price_cents ?? 0)
       const prevSku = skuMap.get(entry.variant_id) ?? { qty: 0, totalCents: 0 }
       prevSku.qty += entry.qty
-      prevSku.totalCents += entry.qty * entry.unit_price_cents
+      prevSku.totalCents += entryTotalCents
       skuMap.set(entry.variant_id, prevSku)
 
       const variant = variantById.get(entry.variant_id)
@@ -131,7 +195,7 @@ export function AdminDashboardClient({
       const prodName = variant?.products?.name ?? variant?.sku ?? 'Produto'
       const prevProd = prodMap.get(prodKey) ?? { name: prodName, qty: 0, totalCents: 0 }
       prevProd.qty += entry.qty
-      prevProd.totalCents += entry.qty * entry.unit_price_cents
+      prevProd.totalCents += entryTotalCents
       prodMap.set(prodKey, prevProd)
     }
 
@@ -254,9 +318,11 @@ export function AdminDashboardClient({
             </thead>
             <tbody className="divide-y divide-zinc-800/80">
               {filteredVariants.map((v) => {
-                const vBalances = balances.filter(
-                  (b) => b.variant_id === v.id && (locationFilter === 'all' || b.location_id === locationFilter)
-                )
+                const rawBalances = balancesByVariant.get(v.id) ?? []
+                const vBalances =
+                  locationFilter === 'all'
+                    ? rawBalances
+                    : rawBalances.filter((b) => b.location_id === locationFilter)
 
                 let central = 0
                 let pdvs = 0
@@ -277,30 +343,25 @@ export function AdminDashboardClient({
                   if (days >= 0) avail += b.available_qty
                 }
 
-                // Verificar mínimo por local baseado no vendável
-                for (const loc of locations) {
-                  if (locationFilter !== 'all' && loc.id !== locationFilter) continue
-                  const locSellable = balances
-                    .filter((b) => b.location_id === loc.id && b.variant_id === v.id)
-                    .reduce((acc, b) => {
-                      const days = b.lots ? daysUntilExpiration(b.lots.expiration_date) : 999
-                      return days >= 0 ? acc + b.available_qty : acc
-                    }, 0)
+                let centralComplete = true
+                let pdvComplete = true
+                let inventoryPending = false
+
+                for (const loc of scopeLocations) {
+                  const locSellable = sellableByLocVariant.get(`${loc.id}:${v.id}`) ?? 0
                   const minQty = thresholdMap.get(`${loc.id}:${v.id}`) ?? v.default_min_qty
                   if (locSellable < minQty) hasBelowMin = true
+
+                  const complete = completeOpeningSet.has(`${loc.id}:${v.id}`)
+                  if (!complete) {
+                    inventoryPending = true
+                    if (loc.type === 'central') centralComplete = false
+                    else pdvComplete = false
+                  }
                 }
 
-                const transit =
-                  locationFilter === 'all'
-                    ? transitLines.filter((t) => t.variant_id === v.id).reduce((acc, t) => acc + t.pending_qty, 0)
-                    : 0
+                const transit = locationFilter === 'all' ? transitByVariant.get(v.id) ?? 0 : 0
                 const consolidated = central + pdvs + transit
-                const scope = locations.filter((l) => locationFilter === 'all' || l.id === locationFilter)
-                const centralScope = scope.filter((l) => l.type === 'central')
-                const pdvScope = scope.filter((l) => l.type === 'pdv')
-                const centralComplete = centralScope.every((l) => isSkuCountComplete(openings, l.id, v.id))
-                const pdvComplete = pdvScope.every((l) => isSkuCountComplete(openings, l.id, v.id))
-                const inventoryPending = scope.some((l) => !isSkuCountComplete(openings, l.id, v.id))
                 const isExpanded = expandedVariantId === v.id
 
                 return (
@@ -314,8 +375,8 @@ export function AdminDashboardClient({
                         <div className="font-medium text-zinc-100">{v.products?.name} — {v.flavor}</div>
                         <div className="text-xs text-zinc-400">{v.presentation} · {v.products?.category}</div>
                       </td>
-                      <td className="px-4 py-3">{centralScope.length === 0 ? '—' : central === 0 && !centralComplete ? 'Inventário pendente' : central}</td>
-                      <td className="px-4 py-3">{pdvScope.length === 0 ? '—' : pdvs === 0 && !pdvComplete ? 'Inventário pendente' : pdvs}</td>
+                      <td className="px-4 py-3">{centralScopeCount === 0 ? '—' : central === 0 && !centralComplete ? 'Inventário pendente' : central}</td>
+                      <td className="px-4 py-3">{pdvScopeCount === 0 ? '—' : pdvs === 0 && !pdvComplete ? 'Inventário pendente' : pdvs}</td>
                       <td className="px-4 py-3 text-sky-300">{transit}</td>
                       <td className="px-4 py-3 font-semibold">{consolidated === 0 && inventoryPending ? 'Inventário pendente' : consolidated}</td>
                       <td className="px-4 py-3 font-bold text-[#d4af37]">{avail === 0 && inventoryPending ? 'Inventário pendente' : avail}</td>

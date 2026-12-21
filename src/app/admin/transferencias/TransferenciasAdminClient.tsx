@@ -79,12 +79,16 @@ export function TransferenciasAdminClient({
   balances,
   requests,
   transfers,
+  requestsPagination,
+  transfersPagination,
 }: {
   actorId: string
   locations: LocOption[]
   balances: BalanceOption[]
   requests: RequestRow[]
   transfers: TransferRow[]
+  requestsPagination?: React.ReactNode
+  transfersPagination?: React.ReactNode
 }) {
   const { pending, run, runForm } = useMutation(actorId)
   const central = locations.find((l) => l.type === 'central')
@@ -314,6 +318,7 @@ export function TransferenciasAdminClient({
                 </div>
               ))}
           </div>
+          {requestsPagination}
         </div>
       )}
 
@@ -616,6 +621,11 @@ export function TransferenciasAdminClient({
             </div>
           )
         })}
+        {transfersPagination && (
+          <div className="rounded-xl border border-zinc-800 bg-[#121216] overflow-hidden">
+            {transfersPagination}
+          </div>
+        )}
       </div>
     </fieldset>
   )

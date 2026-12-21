@@ -8,7 +8,11 @@ export default async function LocaisPage() {
   const supabase = await createClient()
 
   const queryResults = await Promise.all([
-    supabase.from('locations').select('*').order('type').order('name'),
+    supabase
+      .from('locations')
+      .select('id, code, name, type, city, address, responsible_name, phone, email, active')
+      .order('type')
+      .order('name'),
     supabase.from('product_variants').select('id, sku, flavor, default_min_qty, default_max_qty, products(name)').eq('active', true).order('sku'),
     supabase
       .from('location_sku_thresholds')

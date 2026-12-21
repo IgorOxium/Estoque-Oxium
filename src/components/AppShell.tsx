@@ -16,6 +16,7 @@ import {
   UserCircle,
   Menu,
   X,
+  Loader2,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -56,6 +57,8 @@ export function AppShell({ userName, roleLabel, mode, mustChangePassword = false
   const pathname = usePathname()
   const router = useRouter()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [pendingNav, setPendingNav] = useState<{ href: string; fromPathname: string } | null>(null)
+  const navigatingHref = pendingNav && pendingNav.fromPathname === pathname ? pendingNav.href : null
   const navItems = mode === 'admin' ? ADMIN_NAV : PDV_NAV
   const profilePath = mode === 'admin' ? '/admin/perfil' : '/pdv/perfil'
 
@@ -65,12 +68,25 @@ export function AppShell({ userName, roleLabel, mode, mustChangePassword = false
     }
   }, [mustChangePassword, pathname, profilePath, router])
 
+  function handleNavClick(href: string) {
+    if (href !== pathname) {
+      setPendingNav({ href, fromPathname: pathname })
+    }
+    setMobileMenuOpen(false)
+  }
+
   async function handleLogout() {
     await logoutAction()
   }
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[#09090b] text-zinc-50">
+      {navigatingHref && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 left-0 right-0 z-50 h-0.5 bg-gradient-to-r from-[#d4af37]/30 via-[#d4af37] to-[#d4af37]/30 animate-pulse"
+        />
+      )}
       {/* Sidebar Desktop */}
       <aside className="hidden md:flex md:w-64 md:flex-col border-r border-zinc-800 bg-[#101014]">
         <div className="p-5 border-b border-zinc-800 flex items-center justify-between">
@@ -86,18 +102,22 @@ export function AppShell({ userName, roleLabel, mode, mustChangePassword = false
         <nav className="flex-1 p-3 space-y-1">
           {navItems.map((item) => {
             const active = pathname === item.href
+            const isLoading = navigatingHref === item.href
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => handleNavClick(item.href)}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition ${
                   active
                     ? 'bg-[#d4af37] text-zinc-950 font-semibold'
-                    : 'text-zinc-300 hover:bg-zinc-800/80 hover:text-white'
+                    : isLoading
+                      ? 'bg-zinc-800/70 text-[#d4af37]'
+                      : 'text-zinc-300 hover:bg-zinc-800/80 hover:text-white'
                 }`}
               >
-                {item.icon}
-                <span>{item.label}</span>
+                {isLoading ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : item.icon}
+                <span className="flex-1">{item.label}</span>
               </Link>
             )
           })}
@@ -150,18 +170,21 @@ export function AppShell({ userName, roleLabel, mode, mustChangePassword = false
               </p>
               {navItems.map((item) => {
                 const active = pathname === item.href
+                const isLoading = navigatingHref === item.href
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={() => handleNavClick(item.href)}
                     className={`flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium ${
                       active
                         ? 'bg-[#d4af37] text-zinc-950 font-semibold'
-                        : 'text-zinc-200 hover:bg-zinc-800'
+                        : isLoading
+                          ? 'bg-zinc-800/70 text-[#d4af37]'
+                          : 'text-zinc-200 hover:bg-zinc-800'
                     }`}
                   >
-                    {item.icon}
+                    {isLoading ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : item.icon}
                     <span>{item.label}</span>
                   </Link>
                 )
@@ -204,15 +227,17 @@ export function AppShell({ userName, roleLabel, mode, mustChangePassword = false
         <nav className="md:hidden fixed bottom-0 left-0 right-0 z-20 bg-[#101014] border-t border-zinc-800 grid grid-cols-5">
           {PDV_NAV.map((item) => {
             const active = pathname === item.href
+            const isLoading = navigatingHref === item.href
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => handleNavClick(item.href)}
                 className={`flex flex-col items-center justify-center py-2.5 px-1 text-[11px] gap-1 ${
-                  active ? 'text-[#d4af37] font-semibold' : 'text-zinc-400'
+                  active ? 'text-[#d4af37] font-semibold' : isLoading ? 'text-[#d4af37]' : 'text-zinc-400'
                 }`}
               >
-                {item.icon}
+                {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : item.icon}
                 <span className="truncate max-w-full">{item.href === '/pdv/perfil' ? 'Perfil' : item.label.split(' ')[0]}</span>
               </Link>
             )

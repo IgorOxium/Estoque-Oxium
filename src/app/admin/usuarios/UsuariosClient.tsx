@@ -69,10 +69,12 @@ export function UsuariosClient({
 
   async function onAssignLink(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    setBusy(true)
     setFeedback(null)
     const form = e.currentTarget
     const fd = new FormData(form)
     const res = await assignUserLocationAction(fd)
+    setBusy(false)
     if (res.ok) {
       setFeedback({ type: 'ok', text: 'Vínculo atualizado.' })
     } else {
@@ -81,8 +83,10 @@ export function UsuariosClient({
   }
 
   async function onToggleUser(userId: string, active: boolean) {
+    setBusy(true)
     setFeedback(null)
     const res = await toggleUserActiveAction(userId, active)
+    setBusy(false)
     if (res.ok) {
       setFeedback({ type: 'ok', text: active ? 'Usuário ativado.' : 'Usuário desativado.' })
     } else {
@@ -112,9 +116,11 @@ export function UsuariosClient({
   }
 
   async function onToggleForceChange(p: ProfileRow) {
+    setBusy(true)
     setFeedback(null)
     const next = !p.must_change_password
     const res = await forcePasswordChangeAction(p.id, next)
+    setBusy(false)
     if (res.ok) {
       setFeedback({
         type: 'ok',
@@ -231,9 +237,10 @@ export function UsuariosClient({
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-lg bg-[#d4af37] hover:bg-[#e5c158] text-zinc-950 font-semibold text-sm cursor-pointer"
+            disabled={busy}
+            className="px-4 py-2 rounded-lg bg-[#d4af37] hover:bg-[#e5c158] disabled:opacity-50 text-zinc-950 font-semibold text-sm cursor-pointer"
           >
-            Atualizar Vínculo
+            {busy ? 'Salvando...' : 'Atualizar Vínculo'}
           </button>
         </form>
       </div>
@@ -359,15 +366,17 @@ export function UsuariosClient({
                       </button>
                       <button
                         type="button"
+                        disabled={busy}
                         onClick={() => onToggleForceChange(p)}
-                        className="px-2.5 py-1 rounded border border-zinc-700 hover:bg-zinc-800 text-xs text-zinc-200 cursor-pointer"
+                        className="px-2.5 py-1 rounded border border-zinc-700 hover:bg-zinc-800 disabled:opacity-50 text-xs text-zinc-200 cursor-pointer"
                       >
                         {p.must_change_password ? 'Liberar Acesso' : 'Forçar Troca'}
                       </button>
                       <button
                         type="button"
+                        disabled={busy}
                         onClick={() => onToggleUser(p.id, !p.active)}
-                        className="px-2.5 py-1 rounded border border-zinc-700 hover:bg-zinc-800 text-xs text-zinc-200 cursor-pointer"
+                        className="px-2.5 py-1 rounded border border-zinc-700 hover:bg-zinc-800 disabled:opacity-50 text-xs text-zinc-200 cursor-pointer"
                       >
                         {p.active ? 'Desativar' : 'Ativar'}
                       </button>
