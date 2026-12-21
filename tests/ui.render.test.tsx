@@ -5,6 +5,11 @@ import path from 'node:path'
 import { AdminDashboardClient } from '../src/app/admin/AdminDashboardClient'
 import { TransferenciasAdminClient } from '../src/app/admin/transferencias/TransferenciasAdminClient'
 import { OperacoesPdvClient } from '../src/app/pdv/operacoes/OperacoesPdvClient'
+import AppError from '../src/app/error'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+}))
 
 vi.mock('@/app/actions/inventory', () => ({
   recordSaleAction: vi.fn(), reportStockBlockAction: vi.fn(), physicalWriteoffAction: vi.fn(),
@@ -71,5 +76,13 @@ describe('Telas administrativas com dados fictícios', () => {
     expect(html).toContain('name="referenceCode"')
     expect(html).not.toContain('value="pdv-a"')
     preview('central', html)
+  })
+
+  it('centraliza a página de erro e deixa o botão de tentar novamente clicável', () => {
+    const html = renderToStaticMarkup(<AppError error={new Error('Falha')} reset={() => {}} />)
+    expect(html).toContain('items-center justify-center')
+    expect(html).toContain('text-center')
+    expect(html).toContain('cursor-pointer')
+    expect(html).toContain('Tentar novamente')
   })
 })
