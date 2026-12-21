@@ -49,7 +49,8 @@ export async function loginAction(
   let email: string | null = null
   try {
     email = await resolveEmailByIdentifier(identifier)
-  } catch {
+  } catch (err) {
+    console.error('[OXIUM loginAction] Erro ao localizar usuário:', err)
     return { error: 'Erro interno ao localizar usuário.' }
   }
 
