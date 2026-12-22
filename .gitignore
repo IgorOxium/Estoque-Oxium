@@ -47,3 +47,7 @@ next-env.d.ts
 /supabase/.env*
 /.test-postgres/
 /.test-preview/
+
+# Backups locais (banco e cópias compactadas)
+/backups/
+*.dump
